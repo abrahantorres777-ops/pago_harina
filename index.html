@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- ETIQUETAS PARA QUE FUNCIONE COMO APP NATIVA EN CELULARES -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mis Pagos">
+    <meta name="theme-color" content="#f4f6f9">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3135/3135706.png">
+    <!-- ======================================================= -->
+
+    <title>Control Mensual de Pagos</title>
+    <style>
+        :root {
+            --bg: #f4f6f9;
+            --surface: #ffffff;
+            --primary: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 0; }
+        body { background-color: var(--bg); color: var(--text-main); display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 480px; min-height: 100vh; background: var(--bg); padding: 20px; padding-bottom: 100px; }
+        
+        /* Cabecera con botón de sincronizar y configuración */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .header-title-container { text-align: center; flex-grow: 1; }
+        h1 { font-size: 1.2rem; color: var(--text-muted); font-weight: 600; letter-spacing: 1px; }
+        .date-range { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .btn-sync { background: var(--surface); border: none; font-size: 1.3rem; padding: 10px; border-radius: 12px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.05); color: var(--primary); transition: background 0.2s;}
+        .btn-sync:active { background: #e2e8f0; }
+
+        /* Tarjeta Principal */
+        .card { background: var(--surface); border-radius: 20px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card.hero { text-align: center; border-top: 5px solid var(--primary); }
+        .hero-title { font-size: 0.9rem; color: var(--text-muted); font-weight: bold; margin-bottom: 5px; }
+        .hero-meta { font-size: 2.5rem; font-weight: 800; color: var(--text-main); line-height: 1; margin-bottom: 15px; }
+        .hero-paid { font-size: 1.1rem; color: var(--success); font-weight: 600; margin-bottom: 15px; }
+        
+        /* Barra de Progreso */
+        .progress-wrapper { background: #e2e8f0; border-radius: 10px; height: 12px; overflow: hidden; margin-bottom: 8px; }
+        .progress-fill { background: var(--success); height: 100%; width: 0%; transition: width 0.4s ease; }
+        .progress-text { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
+
+        /* Grid de Resumen */
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 25px;}
+        .summary-box { background: var(--surface); border-radius: 15px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); display: flex; flex-direction: column; justify-content: center; }
+        .summary-box span { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-bottom: 5px; }
+        .summary-box strong { font-size: 1.2rem; }
+        .text-success { color: var(--success); }
+        .text-danger { color: var(--danger); }
+        .text-warning { color: var(--warning); }
+
+        /* Lista de pagos */
+        .section-title { font-size: 1.1rem; font-weight: bold; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;}
+        .payment-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+        .payment-item { background: var(--surface); padding: 12px 15px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.02); border-left: 3px solid var(--success); }
+        .pay-info { display: flex; flex-direction: column; }
+        .pay-amount { font-weight: bold; font-size: 1.1rem; color: var(--text-main); }
+        .pay-date { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+        .btn-delete { background: #fee2e2; color: #dc2626; border: none; padding: 8px 12px; border-radius: 8px; font-weight: bold; font-size: 0.8rem; cursor: pointer; transition: background 0.2s; }
+        .btn-delete:active { background: #fca5a5; }
+        .no-payments { text-align: center; font-size: 0.9rem; color: var(--text-muted); padding: 10px; background: #f8fafc; border-radius: 12px; border: 1px dashed #cbd5e1; }
+
+        /* Botón Flotante */
+        .btn-main { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 440px; background: var(--primary); color: white; border: none; padding: 18px; border-radius: 16px; font-size: 1.1rem; font-weight: bold; box-shadow: 0 10px 25px rgba(37,99,235,0.4); cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 10px; z-index: 10; transition: transform 0.1s; }
+        .btn-main:active { transform: translateX(-50%) scale(0.97); }
+
+        /* Historial */
+        .history-card { background: var(--surface); border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border-left: 4px solid var(--text-muted); }
+        .history-card.completa { border-left-color: var(--success); }
+        .history-card.pendiente { border-left-color: var(--warning); }
+        .h-header { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: bold; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; }
+        .h-row { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 4px; }
+        .h-payments { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; }
+        .h-payment-item { display: flex; justify-content: space-between; font-size: 0.85rem; background: #f8fafc; padding: 6px 10px; border-radius: 6px; margin-bottom: 5px; align-items: center; }
+        
+        /* Modales */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: flex-end; }
+        .modal-content { background: var(--surface); width: 100%; max-width: 480px; padding: 25px; border-radius: 25px 25px 0 0; animation: slideUp 0.3s ease-out; }
+        .modal h3 { margin-bottom: 10px; font-size: 1.3rem; text-align: center; }
+        .modal p.subtitle { font-size: 0.85rem; color: var(--text-muted); text-align: center; margin-bottom: 20px; }
+        .modal input { width: 100%; padding: 15px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 12px; margin-bottom: 20px; font-weight: bold; outline: none; }
+        .modal input:focus { border-color: var(--primary); }
+        .btn-save { width: 100%; background: var(--success); color: white; border: none; padding: 16px; border-radius: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-cancel { width: 100%; background: transparent; color: var(--text-muted); border: none; padding: 16px; border-radius: 12px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+        
+        .sync-textarea { width: 100%; height: 60px; padding: 10px; border-radius: 8px; border: 2px solid #e2e8f0; font-size: 0.8rem; resize: none; margin-bottom: 10px; background: #f8fafc; color: #475569; }
+        .sync-label { font-weight: bold; font-size: 0.9rem; display: block; margin-bottom: 5px; color: var(--text-main); text-align: left; }
+        .divider { border: 0; border-top: 1px dashed #cbd5e1; margin: 20px 0; }
+
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <button class="btn-sync" onclick="openSettingsModal()" title="Configuración">⚙️</button>
+        <div class="header-title-container">
+            <h1>CONTROL MENSUAL</h1>
+            <div class="date-range" id="current-date-range">-- / --</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;" id="ui-full-date">-</div>
+        </div>
+        <button class="btn-sync" onclick="openSyncModal()" title="Sincronizar Dispositivos">🔄</button>
+    </header>
+
+    <div class="card hero">
+        <div class="hero-title">META MENSUAL</div>
+        <div class="hero-meta">S/ <span id="ui-hero-goal">0</span></div>
+        <div class="hero-paid">🟢 S/ <span id="ui-paid">0</span> pagados</div>
+        
+        <div class="progress-wrapper">
+            <div class="progress-fill" id="ui-progress-bar"></div>
+        </div>
+        <div class="progress-text" id="ui-progress-text">0% completado</div>
+    </div>
+
+    <div class="summary-grid">
+        <div class="summary-box">
+            <span>🔴 Pendiente (Mes)</span>
+            <strong class="text-danger">S/ <span id="ui-pending">0</span></strong>
+        </div>
+        <div class="summary-box">
+            <span>🟢 Excedente</span>
+            <strong class="text-success">S/ <span id="ui-surplus">0</span></strong>
+        </div>
+        <div class="summary-box" style="grid-column: span 2; align-items: center; background: #fff5f5; border: 1px solid #fecaca;">
+            <span style="color: var(--text-muted)">📊 ESTADO DEL MES</span>
+            <strong id="ui-status" style="font-size: 1.5rem;">-</strong>
+        </div>
+    </div>
+
+    <div class="section-title">Pagos de este mes</div>
+    <div class="payment-list" id="current-payments-container"></div>
+
+    <div class="section-title" style="margin-top: 30px;">📅 Historial de Meses</div>
+    <div id="history-container"></div>
+
+    <button class="btn-main" onclick="openModal()">＋ Registrar Pago</button>
+</div>
+
+<!-- Modal de Pago -->
+<div class="modal" id="paymentModal">
+    <div class="modal-content">
+        <h3>¿Cuánto vas a pagar hoy?</h3>
+        <input type="number" id="paymentInput" placeholder="S/ 0" step="10" min="0">
+        <button class="btn-save" onclick="savePayment()">Registrar Pago</button>
+        <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+    </div>
+</div>
+
+<!-- Modal de Configuración -->
+<div class="modal" id="settingsModal">
+    <div class="modal-content">
+        <h3>Configuración ⚙️</h3>
+
+        <label class="sync-label">📅 Configurar día actual:</label>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:15px; margin-bottom:20px;">
+            <div style="font-size:0.85rem; color: var(--text-muted); margin-bottom:12px; text-align:center; line-height:1.6;">
+                Modo: <strong id="ui-date-mode-label" style="color: var(--text-main);">-</strong><br>
+                Fecha usada: <strong id="ui-date-mode-value" style="color: var(--text-main);">-</strong>
+            </div>
+            <input type="date" id="configManualDate" style="width:100%; padding:12px; font-size:1rem; text-align:center; border:2px solid #e2e8f0; border-radius:10px; font-weight:bold; outline:none; margin-bottom:10px;">
+            <button class="btn-save" style="background: var(--primary); margin-bottom:8px;" onclick="applyManualDate()">Usar esta fecha</button>
+            <button class="btn-save" style="background: var(--text-muted); margin-bottom:0;" onclick="applyAutoDate()">Usar fecha real (automático)</button>
+        </div>
+
+        <hr class="divider">
+
+        <p class="subtitle" style="margin-bottom:10px;">Define cuánto debes pagar cada mes. Los meses ya pasados no se modifican.</p>
+
+        <div id="goalsConfigContainer"></div>
+
+        <hr class="divider">
+
+        <label class="sync-label">Meta por defecto (meses futuros sin configurar):</label>
+        <input type="number" id="configDefaultGoal" step="50" min="0" style="width:100%; padding: 15px; font-size: 1.2rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 12px; margin-bottom: 20px; font-weight: bold; outline: none;">
+
+        <button class="btn-save" style="background: var(--primary);" onclick="saveSettings()">Guardar Metas</button>
+        <button class="btn-cancel" onclick="closeSettingsModal()">Cancelar</button>
+    </div>
+</div>
+
+<!-- Modal de Sincronización -->
+<div class="modal" id="syncModal">
+    <div class="modal-content">
+        <h3>Sincronizar Dispositivos 🔄</h3>
+        <p class="subtitle">Para pasar tus datos a otro celular, copia este código y pégalo allá.</p>
+        
+        <label class="sync-label">1. Tu Código (Para enviar al otro celular):</label>
+        <textarea id="exportCode" class="sync-textarea" readonly></textarea>
+        <button class="btn-save" style="background: var(--primary);" onclick="copyExportCode()">📋 Copiar mi código</button>
+        
+        <hr class="divider">
+        
+        <label class="sync-label">2. Recibir Datos (Pegar código de otro celular):</label>
+        <textarea id="importCode" class="sync-textarea" placeholder="Pega aquí el código que te enviaste..."></textarea>
+        <button class="btn-save" onclick="importData()">📥 Cargar Datos</button>
+        
+        <button class="btn-cancel" onclick="closeSyncModal()">Cerrar</button>
+    </div>
+</div>
+
+<script>
+    // ===================== SISTEMA DE PAGOS MENSUALES =====================
+    const MESES_LARGO = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const MESES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    const DIAS_LARGO = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+    // ===================== FECHA DE REFERENCIA (automática + manual) =====================
+    // dateConfig.mode: 'auto' usa siempre la fecha real del dispositivo.
+    // 'manual' usa una fecha configurada como punto de partida (refDate) y
+    // sigue avanzando automáticamente un día por cada día real transcurrido
+    // desde que se configuró (refSetAt), sin necesidad de tocar nada más.
+    // Esto NUNCA modifica la fecha real del dispositivo, solo la referencia
+    // interna que usa el sistema para sus cálculos.
+    let dateConfig = JSON.parse(localStorage.getItem('sistema_pagos_fecha_v1')) || { mode: 'auto', refDate: null, refSetAt: null };
+
+    function saveDateConfig() {
+        localStorage.setItem('sistema_pagos_fecha_v1', JSON.stringify(dateConfig));
+    }
+
+    // Devuelve la fecha "de hoy" que debe usar el sistema (hora en 00:00),
+    // ya sea la real del dispositivo o la calculada a partir de la referencia manual.
+    function getEffectiveToday() {
+        let real = new Date();
+        real.setHours(0, 0, 0, 0);
+
+        if (dateConfig.mode === 'manual' && dateConfig.refDate && dateConfig.refSetAt) {
+            let setAt = new Date(dateConfig.refSetAt);
+            setAt.setHours(0, 0, 0, 0);
+            let ref = new Date(dateConfig.refDate + 'T00:00:00');
+
+            let diffDays = Math.round((real.getTime() - setAt.getTime()) / 86400000);
+            let effective = new Date(ref);
+            effective.setDate(effective.getDate() + diffDays);
+            return effective;
+        }
+        return real;
+    }
+
+    // Igual que getEffectiveToday() pero conservando la hora real actual
+    // (para que los pagos guarden una hora realista, no siempre 00:00).
+    function getEffectiveNow() {
+        let real = new Date();
+        let effectiveDay = getEffectiveToday();
+        let combined = new Date(effectiveDay);
+        combined.setHours(real.getHours(), real.getMinutes(), real.getSeconds(), real.getMilliseconds());
+        return combined;
+    }
+
+    function getFullDateLabel(date) {
+        return `${DIAS_LARGO[date.getDay()]} ${date.getDate()} de ${MESES_LARGO[date.getMonth()].toLowerCase()} de ${date.getFullYear()}`;
+    }
+
+    function applyManualDate() {
+        let val = document.getElementById('configManualDate').value;
+        if (!val) return alert("Selecciona una fecha válida.");
+        dateConfig = { mode: 'manual', refDate: val, refSetAt: new Date().toISOString() };
+        saveDateConfig();
+        refreshDateConfigUI();
+        renderGoalsConfig();
+        ensureCurrentMonth();
+        appData.forEach(recalcMonth);
+        saveAndRender();
+    }
+
+    function applyAutoDate() {
+        dateConfig = { mode: 'auto', refDate: null, refSetAt: null };
+        saveDateConfig();
+        refreshDateConfigUI();
+        renderGoalsConfig();
+        ensureCurrentMonth();
+        appData.forEach(recalcMonth);
+        saveAndRender();
+    }
+
+    function refreshDateConfigUI() {
+        let today = getEffectiveToday();
+        document.getElementById('ui-date-mode-label').innerText = dateConfig.mode === 'manual' ? 'Manual (día configurado)' : 'Automático (fecha real del dispositivo)';
+        document.getElementById('ui-date-mode-value').innerText = getFullDateLabel(today);
+        let d = dateConfig.mode === 'manual' && dateConfig.refDate ? dateConfig.refDate : `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+        document.getElementById('configManualDate').value = d;
+    }
+    // ===================== FIN FECHA DE REFERENCIA =====================
+
+    // monthlyGoals: mapa "YYYY-MM" -> meta de ese mes. "default" = meta usada
+    // para cualquier mes futuro que aún no haya sido configurado explícitamente.
+    let monthlyGoals = JSON.parse(localStorage.getItem('sistema_pagos_metas_v1')) || { default: 6000 };
+
+    // appData: un objeto por mes, con su propia meta "congelada" (snapshot) al
+    // momento de crearse, para que cambiar la meta de un mes futuro NUNCA
+    // modifique los meses ya registrados.
+    let appData = JSON.parse(localStorage.getItem('sistema_pagos_mensual_v1')) || [];
+
+    function getMonthId(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; }
+    function getMonthLabel(date) { return `${MESES_LARGO[date.getMonth()]} ${date.getFullYear()}`; }
+    function getGoalForMonthId(id) { return (monthlyGoals[id] !== undefined) ? monthlyGoals[id] : monthlyGoals.default; }
+
+    function formatDateTime(isoString) {
+        let d = new Date(isoString);
+        let hours = d.getHours();
+        let minutes = d.getMinutes();
+        let ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12; hours = hours ? hours : 12;
+        minutes = minutes < 10 ? '0' + minutes : minutes;
+        return `${d.getDate()} ${MESES_CORTO[d.getMonth()]} - ${hours}:${minutes} ${ampm}`;
+    }
+
+    // Monto pendiente = Meta mensual - Monto pagado (mínimo 0)
+    // Excedente = lo pagado de más cuando se supera la meta
+    function calculateMonthData(goal, paid) {
+        let pending = Math.max(0, goal - paid);
+        let surplus = Math.max(0, paid - goal);
+        let status = paid >= goal ? 'Pagado' : 'Pendiente';
+        return { pending, surplus, status };
+    }
+
+    function recalcMonth(month) {
+        let sum = 0;
+        (month.payments || []).forEach(p => sum += p.amount);
+        month.paid = sum;
+    }
+
+    // Crea el mes actual si todavía no existe (cambio automático de mes),
+    // conservando siempre todo el historial anterior. Usa la fecha efectiva
+    // (real o de referencia manual) para saber cuál es "el mes actual".
+    function ensureCurrentMonth() {
+        let today = getEffectiveToday();
+        let id = getMonthId(today);
+        let exists = appData.find(m => m.id === id);
+        if (!exists) {
+            appData.push({
+                id, label: getMonthLabel(today),
+                goal: getGoalForMonthId(id),
+                paid: 0, payments: []
+            });
+        }
+    }
+
+    function initSystem() {
+        ensureCurrentMonth();
+        appData.forEach(recalcMonth);
+        saveAndRender();
+    }
+
+    function savePayment() {
+        let input = document.getElementById('paymentInput');
+        let amount = parseFloat(input.value);
+        if (isNaN(amount) || amount <= 0) return;
+
+        let id = getMonthId(getEffectiveToday());
+        ensureCurrentMonth();
+        let month = appData.find(m => m.id === id);
+        month.payments.push({ id: Date.now().toString(), amount: amount, date: getEffectiveNow().toISOString() });
+
+        input.value = ''; closeModal();
+        recalcMonth(month);
+        saveAndRender();
+    }
+
+    function deletePayment(monthId, paymentId) {
+        if (confirm("¿Seguro que deseas eliminar este pago?")) {
+            let month = appData.find(m => m.id === monthId);
+            if (!month) return;
+            month.payments = month.payments.filter(p => p.id !== paymentId);
+            recalcMonth(month);
+            saveAndRender();
+        }
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('sistema_pagos_mensual_v1', JSON.stringify(appData));
+        localStorage.setItem('sistema_pagos_metas_v1', JSON.stringify(monthlyGoals));
+
+        let effectiveToday = getEffectiveToday();
+        let currentId = getMonthId(effectiveToday);
+        let currentMonth = appData.find(m => m.id === currentId);
+        let calc = calculateMonthData(currentMonth.goal, currentMonth.paid);
+
+        document.getElementById('current-date-range').innerText = currentMonth.label;
+        document.getElementById('ui-full-date').innerText = getFullDateLabel(effectiveToday);
+        document.getElementById('ui-hero-goal').innerText = currentMonth.goal.toLocaleString('es-PE');
+        document.getElementById('ui-paid').innerText = currentMonth.paid.toLocaleString('es-PE');
+        document.getElementById('ui-pending').innerText = calc.pending.toLocaleString('es-PE');
+        document.getElementById('ui-surplus').innerText = calc.surplus.toLocaleString('es-PE');
+
+        let statusEl = document.getElementById('ui-status');
+        if (calc.status === 'Pagado') {
+            statusEl.innerText = calc.surplus > 0 ? `✅ Pagado (+S/ ${calc.surplus.toLocaleString('es-PE')})` : '✅ Pagado';
+            statusEl.className = 'text-success';
+        } else {
+            statusEl.innerText = '⏳ Pendiente';
+            statusEl.className = 'text-warning';
+        }
+
+        let progressPercent = currentMonth.goal > 0 ? Math.min(100, (currentMonth.paid / currentMonth.goal) * 100) : 100;
+        document.getElementById('ui-progress-bar').style.width = progressPercent + '%';
+        document.getElementById('ui-progress-text').innerText = `${progressPercent.toFixed(0)}% completado ` + (progressPercent >= 100 ? '✅' : '');
+
+        let currentPaymentsDiv = document.getElementById('current-payments-container');
+        currentPaymentsDiv.innerHTML = '';
+        if (currentMonth.payments.length === 0) {
+            currentPaymentsDiv.innerHTML = `<div class="no-payments">No hay pagos registrados este mes.</div>`;
+        } else {
+            let reversedPayments = [...currentMonth.payments].reverse();
+            reversedPayments.forEach(p => {
+                currentPaymentsDiv.innerHTML += `
+                <div class="payment-item">
+                    <div class="pay-info"><span class="pay-amount">S/ ${p.amount.toLocaleString('es-PE')}</span><span class="pay-date">${formatDateTime(p.date)}</span></div>
+                    <button class="btn-delete" onclick="deletePayment('${currentMonth.id}', '${p.id}')">Eliminar</button>
+                </div>`;
+            });
+        }
+        renderHistory(currentId);
+    }
+
+    function renderHistory(currentId) {
+        let container = document.getElementById('history-container');
+        container.innerHTML = '';
+        let historyMonths = appData.filter(m => m.id !== currentId).sort((a, b) => b.id.localeCompare(a.id));
+
+        historyMonths.forEach(month => {
+            let calc = calculateMonthData(month.goal, month.paid);
+            let statusClass = calc.status === 'Pagado' ? 'completa' : 'pendiente';
+
+            let paymentsHtml = '';
+            if (month.payments && month.payments.length > 0) {
+                paymentsHtml = `<div class="h-payments"><div style="font-size:0.8rem; color:#64748b; margin-bottom:5px;">Detalle de pagos:</div>`;
+                month.payments.forEach(p => {
+                    paymentsHtml += `<div class="h-payment-item"><span>S/ ${p.amount.toLocaleString('es-PE')} <small style="color:#94a3b8; margin-left:5px;">(${formatDateTime(p.date)})</small></span><button class="btn-delete" style="padding:4px 8px; font-size:0.7rem;" onclick="deletePayment('${month.id}', '${p.id}')">Borrar</button></div>`;
+                });
+                paymentsHtml += `</div>`;
+            } else { paymentsHtml = `<div class="h-payments"><div style="font-size:0.8rem; color:#94a3b8; text-align:center;">Sin pagos registrados</div></div>`; }
+
+            container.innerHTML += `
+            <div class="history-card ${statusClass}">
+                <div class="h-header"><span>${month.label}</span><span>${calc.status === 'Pagado' ? '✅ Pagado' : '⏳ Pendiente'}</span></div>
+                <div class="h-row"><span>🎯 Meta:</span> <strong>S/ ${month.goal.toLocaleString('es-PE')}</strong></div>
+                <div class="h-row"><span>💰 Pagado:</span> <strong class="text-success">S/ ${month.paid.toLocaleString('es-PE')}</strong></div>
+                <div class="h-row"><span>🔴 Pendiente:</span> <strong class="${calc.pending > 0 ? 'text-danger' : 'text-success'}">S/ ${calc.pending.toLocaleString('es-PE')}</strong></div>
+                ${calc.surplus > 0 ? `<div class="h-row"><span>🟢 Excedente:</span> <strong class="text-success">S/ ${calc.surplus.toLocaleString('es-PE')}</strong></div>` : ''}
+                ${paymentsHtml}
+            </div>`;
+        });
+        if (historyMonths.length === 0) container.innerHTML = `<div class="no-payments">Aún no hay historial de meses anteriores.</div>`;
+    }
+
+    function openModal() { document.getElementById('paymentModal').style.display = 'flex'; document.getElementById('paymentInput').focus(); }
+    function closeModal() { document.getElementById('paymentModal').style.display = 'none'; }
+
+    // ===================== CONFIGURACIÓN DE METAS =====================
+    // Muestra el mes actual (según la fecha efectiva) + los 5 siguientes para
+    // poder configurarlos fácilmente. Los meses pasados no aparecen aquí, así
+    // nunca se modifican por accidente al ajustar una meta futura.
+    function generateConfigMonthsList() {
+        let today = getEffectiveToday();
+        let months = [];
+        for (let i = 0; i < 6; i++) {
+            let d = new Date(today.getFullYear(), today.getMonth() + i, 1);
+            months.push({ id: getMonthId(d), label: getMonthLabel(d) });
+        }
+        return months;
+    }
+
+    function renderGoalsConfig() {
+        let container = document.getElementById('goalsConfigContainer');
+        container.innerHTML = '';
+        generateConfigMonthsList().forEach(m => {
+            let val = (monthlyGoals[m.id] !== undefined) ? monthlyGoals[m.id] : monthlyGoals.default;
+            container.innerHTML += `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+                <label class="sync-label" style="margin-bottom:0; flex:1;">${m.label}</label>
+                <input type="number" class="goal-input" data-month="${m.id}" value="${val}" step="50" min="0"
+                    style="width:120px; padding:10px; font-size:1rem; text-align:center; border:2px solid #e2e8f0; border-radius:10px; font-weight:bold; outline:none;">
+            </div>`;
+        });
+        document.getElementById('configDefaultGoal').value = monthlyGoals.default;
+    }
+
+    function openSettingsModal() {
+        refreshDateConfigUI();
+        renderGoalsConfig();
+        document.getElementById('settingsModal').style.display = 'flex';
+    }
+    function closeSettingsModal() { document.getElementById('settingsModal').style.display = 'none'; }
+
+    function saveSettings() {
+        document.querySelectorAll('.goal-input').forEach(inp => {
+            let id = inp.dataset.month;
+            let val = parseFloat(inp.value);
+            if (!isNaN(val) && val >= 0) {
+                monthlyGoals[id] = val;
+                // Si ese mes ya existe en el historial (p. ej. el mes actual),
+                // se actualiza SOLO ese mes. Los demás meses no se tocan.
+                let monthEntry = appData.find(m => m.id === id);
+                if (monthEntry) monthEntry.goal = val;
+            }
+        });
+        let defaultVal = parseFloat(document.getElementById('configDefaultGoal').value);
+        if (!isNaN(defaultVal) && defaultVal >= 0) monthlyGoals.default = defaultVal;
+
+        closeSettingsModal();
+        saveAndRender();
+    }
+
+    function openSyncModal() {
+        document.getElementById('syncModal').style.display = 'flex';
+        let exportObj = { data: appData, goals: monthlyGoals, dateConfig: dateConfig };
+        let encryptedCode = btoa(encodeURIComponent(JSON.stringify(exportObj)));
+        document.getElementById('exportCode').value = encryptedCode;
+        document.getElementById('importCode').value = '';
+    }
+    function closeSyncModal() { document.getElementById('syncModal').style.display = 'none'; }
+    function copyExportCode() {
+        let copyText = document.getElementById('exportCode');
+        copyText.select();
+        document.execCommand("copy");
+        alert("¡Código copiado! Pégalo en WhatsApp para enviarlo a tu otro dispositivo.");
+    }
+    function importData() {
+        let code = document.getElementById('importCode').value.trim();
+        if (!code) return alert("Por favor, pega el código primero.");
+
+        try {
+            let jsonStr = decodeURIComponent(atob(code));
+            let newData = JSON.parse(jsonStr);
+
+            if (newData.data) appData = newData.data;
+            if (newData.goals) monthlyGoals = newData.goals;
+            if (newData.dateConfig) { dateConfig = newData.dateConfig; saveDateConfig(); }
+
+            ensureCurrentMonth();
+            appData.forEach(recalcMonth);
+            saveAndRender();
+            alert("¡Datos sincronizados con éxito!");
+            closeSyncModal();
+        } catch (e) {
+            alert("Error al leer el código. Asegúrate de haberlo copiado completo.");
+        }
+    }
+
+    initSystem();
+</script>
+</body>
+</html>
